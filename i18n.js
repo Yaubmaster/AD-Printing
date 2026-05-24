@@ -71,7 +71,7 @@ window.I18N = {
     'studio.preset.premium': 'Manga lateral',
     'studio.preset.premium.sub': 'Premium',
     'studio.qty': 'CANT. ESTIMADA',
-    'studio.cta': 'Pedir cotización con AD Agent',
+    'studio.cta': 'Cotizar ahora',
 
     'agent.eyebrow': '03 / AD AGENT',
     'agent.title': 'Conoce a AD Agent. / Tu diseñador 24/7.',
@@ -228,7 +228,7 @@ window.I18N = {
     'studio.preset.premium': 'Side sleeve',
     'studio.preset.premium.sub': 'Premium',
     'studio.qty': 'EST. QTY',
-    'studio.cta': 'Get a quote from AD Agent',
+    'studio.cta': 'Get a quote',
 
     'agent.eyebrow': '03 / AD AGENT',
     'agent.title': 'Meet AD Agent. / Your 24/7 designer.',

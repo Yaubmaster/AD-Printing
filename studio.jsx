@@ -1,5 +1,7 @@
 /* studio.jsx — Image-based AD Print Studio (real mockups) */
 
+const WHATSAPP_NUM = '5218117784357';
+
 const STUDIO_COLORS = [
   { hex: '#FAFAF7', id: 'white', name: 'Bone' },
   { hex: '#0A0A0A', id: 'black', name: 'Black' },
@@ -13,8 +15,6 @@ const STUDIO_PRODUCTS = [
   { id: 'flask',   accent: '#1E3FFF', hasImages: false, hasBack: false },
 ];
 
-// Default placement per (product, view, preset) — values in % of stage box.
-// x is the logo center, y is the logo center, scale is relative size 0..1.
 const PLACEMENT_PRESETS = {
   tee: {
     front: {
@@ -44,6 +44,21 @@ const PLACEMENT_PRESETS = {
       premium: { x: 82, y: 70, s: 0.10 },
     },
   },
+};
+
+const PRESET_NAMES = {
+  es: { corp: 'Corporativo', promo: 'Promocional', event: 'Evento', premium: 'Premium' },
+  en: { corp: 'Corporate', promo: 'Promo', event: 'Event', premium: 'Premium' },
+};
+
+const PRODUCT_NAMES = {
+  es: { tee: 'Playera', longtee: 'Manga larga', hoodie: 'Hoodie', cap: 'Gorra', flask: 'Termo' },
+  en: { tee: 'Tee', longtee: 'Long sleeve', hoodie: 'Hoodie', cap: 'Cap', flask: 'Flask' },
+};
+
+const COLOR_NAMES = {
+  white: { es: 'Blanco', en: 'White' },
+  black: { es: 'Negro', en: 'Black' },
 };
 
 function ProductIcon({ id }) {
@@ -76,7 +91,6 @@ function ProductIcon({ id }) {
 }
 
 function PresetThumb({ kind, view }) {
-  // Mini SVG depicting placement on a shirt outline.
   const isBack = view === 'back';
   let placement;
   if (kind === 'corp') {
@@ -118,6 +132,7 @@ function Studio({ lang, embed }) {
   const [dragOver, setDragOver] = React.useState(false);
   const [qty, setQty] = React.useState(20);
   const [draggingLogo, setDraggingLogo] = React.useState(false);
+  const [showCheckout, setShowCheckout] = React.useState(false);
 
   const stageRef = React.useRef(null);
 
@@ -126,7 +141,6 @@ function Studio({ lang, embed }) {
   const hasBack = activeProduct?.hasBack;
   const tabAccent = activeProduct?.accent || 'var(--accent)';
 
-  // When preset changes, apply its default position + size
   React.useEffect(() => {
     const productPresets = PLACEMENT_PRESETS[product];
     if (!productPresets) return;
@@ -138,12 +152,10 @@ function Studio({ lang, embed }) {
     setSize(p.s);
   }, [preset, product, view]);
 
-  // When switching view, snap to front if back not available
   React.useEffect(() => {
     if (!hasBack && view === 'back') setView('front');
   }, [product, hasBack, view]);
 
-  // File upload
   const onFile = (file) => {
     if (!file) return;
     const reader = new FileReader();
@@ -167,52 +179,100 @@ function Studio({ lang, embed }) {
     setLogoIsAdLogo(true);
   };
 
-  // Drag logo across the mockup
+  // Unified pointer handler for mouse + touch
+  const getPointerPos = (e) => {
+    if (e.touches && e.touches.length > 0) {
+      return { clientX: e.touches[0].clientX, clientY: e.touches[0].clientY };
+    }
+    return { clientX: e.clientX, clientY: e.clientY };
+  };
+
+  const updateLogoPos = (clientX, clientY) => {
+    const r = stageRef.current.getBoundingClientRect();
+    const x = ((clientX - r.left) / r.width) * 100;
+    const y = ((clientY - r.top) / r.height) * 100;
+    setPos({
+      x: Math.max(5, Math.min(95, x)),
+      y: Math.max(5, Math.min(95, y)),
+    });
+  };
+
   const onLogoPointerDown = (e) => {
     e.preventDefault();
     setDraggingLogo(true);
-    const startRect = stageRef.current.getBoundingClientRect();
+
+    const isTouchEvent = !!e.touches;
+
     const move = (ev) => {
-      const r = stageRef.current.getBoundingClientRect();
-      const x = ((ev.clientX - r.left) / r.width) * 100;
-      const y = ((ev.clientY - r.top) / r.height) * 100;
-      setPos({
-        x: Math.max(5, Math.min(95, x)),
-        y: Math.max(5, Math.min(95, y)),
-      });
+      if (isTouchEvent) ev.preventDefault();
+      const p = getPointerPos(ev);
+      updateLogoPos(p.clientX, p.clientY);
     };
+
     const up = () => {
       setDraggingLogo(false);
-      window.removeEventListener('mousemove', move);
-      window.removeEventListener('mouseup', up);
+      if (isTouchEvent) {
+        window.removeEventListener('touchmove', move);
+        window.removeEventListener('touchend', up);
+      } else {
+        window.removeEventListener('mousemove', move);
+        window.removeEventListener('mouseup', up);
+      }
     };
-    window.addEventListener('mousemove', move);
-    window.addEventListener('mouseup', up);
+
+    if (isTouchEvent) {
+      window.addEventListener('touchmove', move, { passive: false });
+      window.addEventListener('touchend', up);
+    } else {
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+    }
   };
 
   const onStageClick = (e) => {
-    // Click anywhere on the stage to drop the logo there
-    if (e.target.closest('.studio-logo-overlay')) return; // dragging
-    const r = stageRef.current.getBoundingClientRect();
-    const x = ((e.clientX - r.left) / r.width) * 100;
-    const y = ((e.clientY - r.top) / r.height) * 100;
-    setPos({ x, y });
+    if (e.target.closest('.studio-logo-overlay')) return;
+    const p = getPointerPos(e);
+    updateLogoPos(p.clientX, p.clientY);
   };
 
-  // Image src — fallback if not available
   const imgSrc = hasImages
     ? `assets/studio/${product}-${view}-${colorId}.webp`
     : null;
 
-  // Logo color treatment: on white shirt, dark; on black shirt, white.
-  // Only auto-invert when using the default AD Print logo (assumes white outline).
-  // For user uploads, leave as-is — they know what color they want.
   const logoFilter = (logoIsAdLogo && colorId === 'white') ? 'invert(1) brightness(0)'
                    : (logoIsAdLogo && colorId === 'black') ? 'none'
                    : 'none';
 
-  // Logo width in % of stage width based on `size`
-  const logoWidthPct = size * 60; // size=1 → 60% of stage width
+  const logoWidthPct = size * 60;
+
+  // Build WhatsApp checkout message
+  const buildCheckoutMessage = () => {
+    const l = lang || 'es';
+    const productName = PRODUCT_NAMES[l]?.[product] || product;
+    const colorName = COLOR_NAMES[colorId]?.[l] || colorId;
+    const presetName = PRESET_NAMES[l]?.[preset] || preset;
+    const viewName = view === 'front' ? (l === 'es' ? 'Frente' : 'Front') : (l === 'es' ? 'Espalda' : 'Back');
+    const sizePct = Math.round(size * 100);
+
+    if (l === 'es') {
+      return `¡Hola AD Print! Quiero cotizar desde el Studio:\n\n` +
+        `🧥 Prenda: ${productName}\n` +
+        `🎨 Color: ${colorName}\n` +
+        `📐 Placement: ${presetName} (${viewName})\n` +
+        `📏 Tamaño logo: ${sizePct}%\n` +
+        `📦 Cantidad: ${qty} piezas\n` +
+        `🖼️ Logo: ${logoIsAdLogo ? 'Pendiente de enviar' : logoName}\n\n` +
+        `¿Me pueden armar la cotización?`;
+    }
+    return `Hi AD Print! I'd like a quote from the Studio:\n\n` +
+      `🧥 Garment: ${productName}\n` +
+      `🎨 Color: ${colorName}\n` +
+      `📐 Placement: ${presetName} (${viewName})\n` +
+      `📏 Logo size: ${sizePct}%\n` +
+      `📦 Quantity: ${qty} pieces\n` +
+      `🖼️ Logo: ${logoIsAdLogo ? 'Will send separately' : logoName}\n\n` +
+      `Can you put together a quote?`;
+  };
 
   const studioApp = (
     <div className="studio-app" style={{ '--tab-accent': tabAccent }}>
@@ -256,6 +316,7 @@ function Studio({ lang, embed }) {
                   width: `${logoWidthPct}%`,
                 }}
                 onMouseDown={onLogoPointerDown}
+                onTouchStart={onLogoPointerDown}
               >
                 <img
                   src={logoSrc}
@@ -264,7 +325,6 @@ function Studio({ lang, embed }) {
                   style={{ filter: logoFilter }}
                   alt="logo"
                 />
-                {/* Drag handle indicator */}
                 <div className="studio-logo-handles" aria-hidden="true">
                   <span className="h tl"></span>
                   <span className="h tr"></span>
@@ -273,7 +333,6 @@ function Studio({ lang, embed }) {
                 </div>
               </div>
 
-              {/* View toggle (front/back) */}
               {hasBack && (
                 <div className="studio-view-toggle">
                   <button
@@ -420,16 +479,87 @@ function Studio({ lang, embed }) {
             value={qty}
             onChange={(e) => setQty(parseInt(e.target.value))}
           />
-          <a
+          <button
             className="btn btn-primary"
             style={{ justifyContent: 'space-between', width: '100%' }}
-            href="agent.html"
+            onClick={() => setShowCheckout(true)}
           >
             {t('studio.cta')}
             <svg className="btn-arrow" width="14" height="14" viewBox="0 0 14 14"><path d="M3 7h8M7 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
-          </a>
+          </button>
         </div>
       </div>
+
+      {/* Checkout modal */}
+      {showCheckout && (
+        <div className="studio-checkout-overlay" onClick={() => setShowCheckout(false)}>
+          <div className="studio-checkout" onClick={(e) => e.stopPropagation()}>
+            <button className="studio-checkout-close" onClick={() => setShowCheckout(false)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M6 6l12 12M18 6L6 18" strokeLinecap="round" /></svg>
+            </button>
+
+            <div className="studio-checkout-header">
+              <div className="eyebrow">{lang === 'es' ? 'RESUMEN DE PEDIDO' : 'ORDER SUMMARY'}</div>
+              <h3 className="studio-checkout-title">{lang === 'es' ? 'Tu configuración' : 'Your configuration'}</h3>
+            </div>
+
+            <div className="studio-checkout-summary">
+              <div className="checkout-row">
+                <span>{lang === 'es' ? 'Prenda' : 'Garment'}</span>
+                <strong>{PRODUCT_NAMES[lang]?.[product] || product}</strong>
+              </div>
+              <div className="checkout-row">
+                <span>{lang === 'es' ? 'Color' : 'Color'}</span>
+                <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span className="checkout-color-dot" style={{ background: STUDIO_COLORS.find(c => c.id === colorId)?.hex }} />
+                  {COLOR_NAMES[colorId]?.[lang] || colorId}
+                </strong>
+              </div>
+              <div className="checkout-row">
+                <span>Placement</span>
+                <strong>{PRESET_NAMES[lang]?.[preset] || preset} ({view === 'front' ? t('studio.view.front') : t('studio.view.back')})</strong>
+              </div>
+              <div className="checkout-row">
+                <span>{lang === 'es' ? 'Tamaño' : 'Size'}</span>
+                <strong>{Math.round(size * 100)}%</strong>
+              </div>
+              <div className="checkout-row">
+                <span>{lang === 'es' ? 'Cantidad' : 'Quantity'}</span>
+                <strong>{qty} {lang === 'es' ? 'piezas' : 'pieces'}</strong>
+              </div>
+              <div className="checkout-row">
+                <span>Logo</span>
+                <strong>{logoIsAdLogo ? (lang === 'es' ? 'Pendiente' : 'Pending') : logoName}</strong>
+              </div>
+            </div>
+
+            <div className="studio-checkout-actions">
+              <a
+                href={`https://wa.me/${WHATSAPP_NUM}?text=${encodeURIComponent(buildCheckoutMessage())}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary checkout-wa-btn"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3.5A11.6 11.6 0 0 0 12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.7 6L0 24l6.2-1.6c1.7 1 3.7 1.5 5.8 1.5 6.6 0 12-5.4 12-12 0-3.2-1.2-6.2-3.5-8.4ZM12 21.9c-1.9 0-3.7-.5-5.3-1.5l-.4-.2-3.7 1 1-3.6-.2-.4a9.9 9.9 0 1 1 18.5-5.2c0 5.4-4.5 9.9-9.9 9.9Z"/></svg>
+                {lang === 'es' ? 'Enviar cotización por WhatsApp' : 'Send quote via WhatsApp'}
+              </a>
+              <a
+                href="agent.html"
+                className="btn btn-ghost checkout-agent-btn"
+              >
+                {lang === 'es' ? 'Hablar con AD Agent' : 'Talk to AD Agent'}
+                <svg className="btn-arrow" width="14" height="14" viewBox="0 0 14 14"><path d="M3 7h8M7 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </a>
+            </div>
+
+            <div className="studio-checkout-note">
+              {lang === 'es'
+                ? 'Te respondemos en menos de 5 minutos con mockup real y precio final.'
+                : 'We reply in under 5 minutes with a real mockup and final price.'}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 

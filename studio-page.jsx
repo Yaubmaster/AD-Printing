@@ -1,4 +1,4 @@
-/* studio-page.jsx — Studio standalone page with integrated AI Designer Assist */
+/* studio-page.jsx — Studio standalone page with design tips sidebar */
 
 function StudioPageNav({ lang, setLang }) {
   return (
@@ -26,106 +26,56 @@ function StudioPageNav({ lang, setLang }) {
   );
 }
 
-function StudioAI({ lang }) {
-  const [messages, setMessages] = React.useState([]);
-  const [input, setInput] = React.useState('');
-  const [thinking, setThinking] = React.useState(false);
-  const bodyRef = React.useRef(null);
-
-  // Reset welcome on lang change
-  React.useEffect(() => {
-    setMessages([]);
-  }, [lang]);
-
-  React.useEffect(() => {
-    if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [messages, thinking]);
-
-  const prompts = lang === 'es' ? [
-    'Sugiéreme una paleta para una banda de rock',
-    'Genera un diseño tipográfico minimal',
-    'Mejora mi logo para que se vea en negro',
-    '¿Qué placement va mejor para hoodies?',
+function StudioTips({ lang }) {
+  const tips = lang === 'es' ? [
+    { icon: '📐', title: 'Placement corporativo', text: 'Logo pecho izquierdo, 8-10cm. El clásico que nunca falla para uniformes y eventos.' },
+    { icon: '🎨', title: 'Contraste es clave', text: 'Logo claro en prenda oscura (o viceversa). El DTF imprime cualquier color, aprovéchalo.' },
+    { icon: '📏', title: 'Tamaño ideal', text: 'Promocional: 25-40%. Espalda completa: 60-80%. Manga: 10-15%. Ajusta con el slider.' },
+    { icon: '🔄', title: 'Frente y espalda', text: 'Usa el toggle de vista para diseñar ambos lados. El precio por pieza incluye un lado; el segundo tiene costo extra.' },
+    { icon: '📦', title: 'Sin mínimos', text: 'Desde 1 pieza. El mejor precio arranca a partir de 50+. Usa el slider de cantidad para ver opciones.' },
+    { icon: '🖼️', title: 'Formato de logo', text: 'PNG con fondo transparente da el mejor resultado. SVG también funciona. Evita JPG con fondo blanco.' },
   ] : [
-    'Suggest a palette for a rock band',
-    'Generate a minimal typographic design',
-    'Improve my logo for dark fabric',
-    'Best placement for hoodies?',
+    { icon: '📐', title: 'Corporate placement', text: 'Left chest logo, 8-10cm. The classic that never fails for uniforms and events.' },
+    { icon: '🎨', title: 'Contrast is key', text: 'Light logo on dark garment (or vice versa). DTF prints any color — use it.' },
+    { icon: '📏', title: 'Ideal sizing', text: 'Promo: 25-40%. Full back: 60-80%. Sleeve: 10-15%. Adjust with the slider.' },
+    { icon: '🔄', title: 'Front & back', text: 'Use the view toggle to design both sides. Per-piece price includes one side; second side is extra.' },
+    { icon: '📦', title: 'No minimums', text: 'From 1 piece. Best pricing kicks in at 50+. Use the quantity slider to explore options.' },
+    { icon: '🖼️', title: 'Logo format', text: 'PNG with transparent background gives the best result. SVG also works. Avoid JPG with white background.' },
   ];
-
-  const sendMessage = async (text) => {
-    if (!text.trim()) return;
-    setMessages((m) => [...m, { from: 'user', text }]);
-    setInput('');
-    setThinking(true);
-
-    const systemPrompt = lang === 'es'
-      ? 'Eres AD Designer Assist, un asistente IA experto en diseño de prendas, impresión DTF, branding y serigrafía. Trabajas dentro del studio de AD Printing en Monterrey. Responde en español mexicano, breve (3-5 líneas máximo), con bullets si aplica, y siempre con sugerencias accionables sobre placement, color, tipo de prenda o paleta. Tono: bold, agencia premium pero accesible.'
-      : 'You are AD Designer Assist, an AI design expert focused on apparel design, DTF printing, branding and screen printing. You work inside AD Printing studio in Monterrey. Reply in English, short (3-5 lines max), use bullets when useful, and always provide actionable suggestions on placement, color, garment type or palette. Tone: bold, premium agency but approachable.';
-
-    try {
-      const reply = await window.claude.complete({
-        messages: [
-          { role: 'user', content: `${systemPrompt}\n\nUser: ${text}` }
-        ],
-      });
-      setMessages((m) => [...m, { from: 'agent', text: reply }]);
-    } catch (e) {
-      setMessages((m) => [...m, { from: 'agent', text: lang === 'es' ? 'Se me cayó la conexión un segundo. Pídelo de nuevo y te respondo.' : 'My connection dropped for a sec. Ask again and I\'ll reply.' }]);
-    }
-    setThinking(false);
-  };
 
   return (
     <aside className="studio-ai">
       <div className="studio-ai-header">
-        <div className="studio-ai-avatar">AI</div>
+        <div className="studio-ai-avatar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+        </div>
         <div>
-          <div className="studio-ai-title">{t('studioai.title')}</div>
-          <div className="studio-ai-sub">{t('studioai.sub')}</div>
+          <div className="studio-ai-title">{lang === 'es' ? 'Guía de diseño' : 'Design Guide'}</div>
+          <div className="studio-ai-sub">{lang === 'es' ? 'TIPS DTF' : 'DTF TIPS'}</div>
         </div>
       </div>
 
-      <div className="studio-ai-body" ref={bodyRef}>
-        {messages.length === 0 ? (
-          <div className="studio-ai-empty">
-            <p>{t('studioai.empty.line1')}</p>
-            <p style={{ marginTop: 12 }}><strong>{t('studioai.empty.lead')}</strong></p>
+      <div className="studio-ai-body" style={{ padding: '16px 0' }}>
+        {tips.map((tip, i) => (
+          <div key={i} className="studio-tip">
+            <div className="studio-tip-icon">{tip.icon}</div>
+            <div className="studio-tip-content">
+              <div className="studio-tip-title">{tip.title}</div>
+              <div className="studio-tip-text">{tip.text}</div>
+            </div>
           </div>
-        ) : (
-          messages.map((m, i) => (
-            <div key={i} className={`msg ${m.from}`}>{m.text}</div>
-          ))
-        )}
-        {thinking && (
-          <div className="msg agent">
-            <div className="typing"><span/><span/><span/></div>
-          </div>
-        )}
+        ))}
       </div>
 
-      <div className="studio-ai-suggest">
-        <span>{t('studioai.try')}</span>
-        <div className="studio-ai-prompts">
-          {prompts.map((p, i) => (
-            <button key={i} className="studio-ai-prompt" onClick={() => sendMessage(p)}>{p}</button>
-          ))}
-        </div>
-      </div>
-
-      <div className="studio-ai-input">
-        <input
-          type="text"
-          placeholder={t('studioai.placeholder')}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') sendMessage(input); }}
-        />
-        <button className="studio-ai-send" onClick={() => sendMessage(input)} data-cursor="send">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 12h14M13 6l6 6-6 6"/>
-          </svg>
-        </button>
+      <div className="studio-ai-input" style={{ flexDirection: 'column', gap: 8 }}>
+        <a
+          href="agent.html"
+          className="btn btn-primary"
+          style={{ width: '100%', justifyContent: 'center', fontSize: 13 }}
+        >
+          {lang === 'es' ? 'Asesoría con AD Agent' : 'Get advice from AD Agent'}
+          <svg className="btn-arrow" width="14" height="14" viewBox="0 0 14 14"><path d="M3 7h8M7 3l4 4-4 4" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        </a>
       </div>
     </aside>
   );
@@ -155,7 +105,7 @@ function StudioPage() {
       <StudioPageNav lang={lang} setLang={setLang} />
       <div className="studio-page-shell">
         <Studio lang={lang} embed="page" />
-        <StudioAI lang={lang} />
+        <StudioTips lang={lang} />
       </div>
     </div>
   );

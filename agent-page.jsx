@@ -1,5 +1,13 @@
 /* agent-page.jsx — Standalone AD Agent console page */
 
+// ── Config ──────────────────────────────────────────────────────────────────
+// Set this to your Yaub Platform agent embed URL when ready.
+// Example: 'https://app.yaub.com/embed/agent/your-agent-id'
+const YAUB_AGENT_EMBED_URL = '';
+
+const WHATSAPP_NUMBER = '5218117784357';
+// ─────────────────────────────────────────────────────────────────────────────
+
 function AgentPageNav({ lang, setLang }) {
   return (
     <nav className="page-nav">
@@ -26,9 +34,40 @@ function AgentPageNav({ lang, setLang }) {
   );
 }
 
-function AgentPageChat({ lang, initialMessage }) {
+function buildWhatsAppURL(message) {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+}
+
+function AgentEmbedChat({ lang }) {
+  return (
+    <div className="chat agent-page-chat agent-embed-chat">
+      <div className="chat-header">
+        <div className={`chat-avatar`}>AD</div>
+        <div>
+          <div className="chat-name">{t('agent.name')}</div>
+          <div className="chat-status"><span className="dot" />{t('agent.status')}</div>
+        </div>
+      </div>
+      <div className="agent-embed-frame">
+        <iframe
+          src={YAUB_AGENT_EMBED_URL}
+          title="AD Agent"
+          allow="microphone; clipboard-write"
+          style={{
+            width: '100%',
+            height: '100%',
+            border: 'none',
+            borderRadius: 'inherit',
+            background: 'transparent',
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function AgentWhatsAppChat({ lang, seedMessage }) {
   const [messages, setMessages] = React.useState([]);
-  const [thinking, setThinking] = React.useState(false);
   const [input, setInput] = React.useState('');
   const bodyRef = React.useRef(null);
 
@@ -37,37 +76,37 @@ function AgentPageChat({ lang, initialMessage }) {
   }, [lang]);
 
   React.useEffect(() => {
-    if (initialMessage) sendMessage(initialMessage);
-    // eslint-disable-next-line
-  }, [initialMessage]);
+    if (seedMessage) {
+      setMessages(prev => [
+        ...prev,
+        { from: 'user', text: seedMessage },
+        { from: 'agent', text: lang === 'es'
+          ? '¡Va! Te mando directo a WhatsApp para que platiquemos en vivo y te arme tu cotización al momento. Dale click al botón 👇'
+          : 'Let\'s do it! I\'ll send you to WhatsApp so we can chat live and get your quote ready right away. Click below 👇',
+          cta: true,
+          waURL: buildWhatsAppURL(seedMessage),
+        }
+      ]);
+    }
+  }, [seedMessage]);
 
   React.useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [messages, thinking]);
+  }, [messages]);
 
-  const sendMessage = async (text) => {
+  const sendMessage = (text) => {
     if (!text.trim()) return;
-    setMessages((m) => [...m, { from: 'user', text }]);
+    setMessages(prev => [
+      ...prev,
+      { from: 'user', text },
+      { from: 'agent', text: lang === 'es'
+        ? '¡Listo! Para darte la mejor atención, te paso a WhatsApp donde te respondo al instante con mockups, precios y todo.'
+        : 'Got it! For the best experience, let me take you to WhatsApp where I can reply instantly with mockups, prices and everything.',
+        cta: true,
+        waURL: buildWhatsAppURL(text),
+      }
+    ]);
     setInput('');
-    setThinking(true);
-
-    const systemPrompt = lang === 'es'
-      ? `Eres AD Agent, el agente de ventas y diseño de AD Printing — un studio de impresión DTF en Monterrey, Nuevo León. Personalizas playeras, hoodies, gorras y termos. Sin mínimos. Entrega 72h en Monterrey, 3-5 días al resto de México. Tono: mexicano (regio), bold, agencia premium pero accesible (estilo Off-White × Linear). Respuestas BREVES (3-6 líneas), conversacionales, con bullets cuando sirva. Siempre orientadas a cerrar: pregunta cantidad, prenda, deadline. Ofrece WhatsApp 8117784357 cuando sea momento de cotizar formal. NUNCA inventes precios exactos; di "rango aprox" y deriva a cotización formal.`
-      : `You are AD Agent, the sales + design agent for AD Printing — a DTF print studio in Monterrey, Mexico. You personalize tees, hoodies, caps and flasks. No minimums. 72h delivery in Monterrey, 3-5 days elsewhere in Mexico. Tone: bold, premium agency yet approachable (Off-White × Linear vibe). Replies SHORT (3-6 lines), conversational, bullets when useful. Always sales-oriented: ask quantity, garment, deadline. Offer WhatsApp +52 81 1778 4357 when ready for formal quote. NEVER invent exact prices; say "approx range" and route to formal quote.`;
-
-    const history = messages.slice(-6).map(m => `${m.from === 'user' ? 'User' : 'Agent'}: ${m.text}`).join('\n');
-
-    try {
-      const reply = await window.claude.complete({
-        messages: [
-          { role: 'user', content: `${systemPrompt}\n\n${history}\nUser: ${text}\nAgent:` }
-        ],
-      });
-      setMessages((m) => [...m, { from: 'agent', text: reply.trim() }]);
-    } catch (e) {
-      setMessages((m) => [...m, { from: 'agent', text: lang === 'es' ? 'Se me cayó la conexión un segundo, pásamelo de nuevo y respondo.' : 'Connection dropped for a sec, hit me again.' }]);
-    }
-    setThinking(false);
   };
 
   const quickReplies = [
@@ -77,7 +116,7 @@ function AgentPageChat({ lang, initialMessage }) {
   return (
     <div className="chat agent-page-chat">
       <div className="chat-header">
-        <div className={`chat-avatar ${thinking ? 'thinking' : ''}`}>AD</div>
+        <div className="chat-avatar">AD</div>
         <div>
           <div className="chat-name">{t('agent.name')}</div>
           <div className="chat-status"><span className="dot" />{t('agent.status')}</div>
@@ -86,13 +125,22 @@ function AgentPageChat({ lang, initialMessage }) {
 
       <div className="chat-body" ref={bodyRef}>
         {messages.map((m, i) => (
-          <div key={i} className={`msg ${m.from}`}>{m.text}</div>
-        ))}
-        {thinking && (
-          <div className="msg agent">
-            <div className="typing"><span/><span/><span/></div>
+          <div key={i} className={`msg ${m.from}`}>
+            {m.text}
+            {m.cta && (
+              <a
+                href={m.waURL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary msg-wa-cta"
+                style={{ marginTop: 12, display: 'inline-flex', gap: 8, fontSize: 13 }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M20.5 3.5A11.6 11.6 0 0 0 12 0C5.4 0 0 5.4 0 12c0 2.1.6 4.2 1.7 6L0 24l6.2-1.6c1.7 1 3.7 1.5 5.8 1.5 6.6 0 12-5.4 12-12 0-3.2-1.2-6.2-3.5-8.4ZM12 21.9c-1.9 0-3.7-.5-5.3-1.5l-.4-.2-3.7 1 1-3.6-.2-.4a9.9 9.9 0 1 1 18.5-5.2c0 5.4-4.5 9.9-9.9 9.9Z"/></svg>
+                {lang === 'es' ? 'Abrir WhatsApp' : 'Open WhatsApp'}
+              </a>
+            )}
           </div>
-        )}
+        ))}
       </div>
 
       <div className="quick-replies">
@@ -137,19 +185,19 @@ function AgentPage() {
   }, [tweaks]);
 
   const templates = lang === 'es' ? [
-    { title: 'Playeras corporativas', sub: '20+ piezas · logo pecho izq.', prompt: 'Necesito 30 playeras corporativas con logo en pecho izquierdo. Color negro. Para empresa de tecnología. ¿Cuál es el rango de precio?' },
-    { title: 'Merch de banda', sub: 'hoodies + playeras · estética dark', prompt: 'Soy de una banda de rock, necesito hoodies y playeras con artwork oscuro. Tengo el logo. ¿Por dónde empezamos?' },
-    { title: 'Termos de evento', sub: 'posada / boda / fiesta', prompt: 'Posada de empresa, 50 termos personalizados con frase chistosa y logo. ¿Qué me recomiendas?' },
-    { title: 'Drop personal', sub: '5-10 piezas · diseño propio', prompt: 'Quiero hacer mi propio drop de 8 playeras anime. Ya tengo el arte. ¿Cómo le hacemos?' },
-    { title: 'Uniforme de gym', sub: 'tank tops + shorts', prompt: 'Tengo un gym y quiero uniformar al staff. 15 personas, prenda dri-fit con logo bordado o DTF. ¿Qué onda?' },
-    { title: 'Sin idea aún', sub: 'cuéntale tu marca', prompt: 'Apenas estoy lanzando mi marca, todavía no sé qué pedir. ¿Puedes ayudarme a aterrizar la idea?' },
+    { title: 'Playeras corporativas', sub: '20+ piezas · logo pecho izq.', prompt: 'Hola! Necesito 30 playeras corporativas con logo en pecho izquierdo. Color negro. Para empresa de tecnología. ¿Cuál es el rango de precio?' },
+    { title: 'Merch de banda', sub: 'hoodies + playeras · estética dark', prompt: 'Hola! Soy de una banda de rock, necesito hoodies y playeras con artwork oscuro. Tengo el logo. ¿Por dónde empezamos?' },
+    { title: 'Termos de evento', sub: 'posada / boda / fiesta', prompt: 'Hola! Posada de empresa, 50 termos personalizados con frase chistosa y logo. ¿Qué me recomiendas?' },
+    { title: 'Drop personal', sub: '5-10 piezas · diseño propio', prompt: 'Hola! Quiero hacer mi propio drop de 8 playeras anime. Ya tengo el arte. ¿Cómo le hacemos?' },
+    { title: 'Uniforme de gym', sub: 'tank tops + shorts', prompt: 'Hola! Tengo un gym y quiero uniformar al staff. 15 personas, prenda dri-fit con logo. ¿Qué onda?' },
+    { title: 'Sin idea aún', sub: 'cuéntale tu marca', prompt: 'Hola! Apenas estoy lanzando mi marca, todavía no sé qué pedir. ¿Puedes ayudarme a aterrizar la idea?' },
   ] : [
-    { title: 'Corporate tees', sub: '20+ pieces · chest left logo', prompt: 'I need 30 corporate tees with chest-left logo. Black. For a tech company. What\'s the price range?' },
-    { title: 'Band merch', sub: 'hoodies + tees · dark aesthetic', prompt: 'I\'m in a rock band, need hoodies and tees with dark artwork. I have the logo. Where do we start?' },
-    { title: 'Event flasks', sub: 'party / wedding / company', prompt: 'Company party, 50 custom flasks with a funny phrase and logo. What do you recommend?' },
-    { title: 'Personal drop', sub: '5-10 pieces · own art', prompt: 'I want to drop 8 anime tees of my own. I have the art. How do we do it?' },
-    { title: 'Gym uniform', sub: 'tanks + shorts', prompt: 'I run a gym and want to uniform the staff. 15 people, dri-fit with embroidered or DTF logo. What\'s up?' },
-    { title: 'No idea yet', sub: 'tell us about your brand', prompt: 'I\'m just launching my brand, don\'t know what to order yet. Can you help me land the idea?' },
+    { title: 'Corporate tees', sub: '20+ pieces · chest left logo', prompt: 'Hi! I need 30 corporate tees with chest-left logo. Black. For a tech company. What\'s the price range?' },
+    { title: 'Band merch', sub: 'hoodies + tees · dark aesthetic', prompt: 'Hi! I\'m in a rock band, need hoodies and tees with dark artwork. I have the logo. Where do we start?' },
+    { title: 'Event flasks', sub: 'party / wedding / company', prompt: 'Hi! Company party, 50 custom flasks with a funny phrase and logo. What do you recommend?' },
+    { title: 'Personal drop', sub: '5-10 pieces · own art', prompt: 'Hi! I want to drop 8 anime tees of my own. I have the art. How do we do it?' },
+    { title: 'Gym uniform', sub: 'tanks + shorts', prompt: 'Hi! I run a gym and want to uniform the staff. 15 people, dri-fit with logo. What\'s up?' },
+    { title: 'No idea yet', sub: 'tell us about your brand', prompt: 'Hi! I\'m just launching my brand, don\'t know what to order yet. Can you help me land the idea?' },
   ];
 
   const caps = [
@@ -157,6 +205,8 @@ function AgentPage() {
     { icon: '🎨', title: t('agent.card2.title'), text: t('agent.card2.text') },
     { icon: '📦', title: t('agent.card3.title'), text: t('agent.card3.text') },
   ];
+
+  const useEmbed = !!YAUB_AGENT_EMBED_URL;
 
   return (
     <div className="page-shell">
@@ -173,7 +223,13 @@ function AgentPage() {
                 <button
                   key={i}
                   className="agent-template"
-                  onClick={() => setSeedMessage({ text: tpl.prompt, ts: Date.now() })}
+                  onClick={() => {
+                    if (useEmbed) {
+                      setSeedMessage({ text: tpl.prompt, ts: Date.now() });
+                    } else {
+                      setSeedMessage({ text: tpl.prompt, ts: Date.now() });
+                    }
+                  }}
                   data-cursor="send"
                 >
                   <div className="agent-template-title">{tpl.title}</div>
@@ -183,8 +239,12 @@ function AgentPage() {
             </div>
           </aside>
 
-          {/* CENTER: chat */}
-          <AgentPageChat lang={lang} initialMessage={seedMessage?.text} key={seedMessage?.ts} />
+          {/* CENTER: chat or embed */}
+          {useEmbed ? (
+            <AgentEmbedChat lang={lang} />
+          ) : (
+            <AgentWhatsAppChat lang={lang} seedMessage={seedMessage?.text} key={seedMessage?.ts} />
+          )}
 
           {/* RIGHT: capabilities */}
           <aside className="agent-rail agent-rail-right">
@@ -200,11 +260,17 @@ function AgentPage() {
                   <div className="agent-cap-text">{c.text}</div>
                 </div>
               ))}
-              <div className="agent-cap" style={{ background: 'transparent', borderStyle: 'dashed' }}>
+              <a
+                href={buildWhatsAppURL(lang === 'es' ? 'Hola! Me interesa cotizar con AD Print' : 'Hi! I\'m interested in a quote from AD Print')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="agent-cap agent-cap-wa"
+                style={{ background: 'transparent', borderStyle: 'dashed', textDecoration: 'none', cursor: 'pointer' }}
+              >
                 <div className="agent-cap-icon">📱</div>
                 <div className="agent-cap-title">{t('agent.rail.wa')}</div>
                 <div className="agent-cap-text">+52 81 1778 4357</div>
-              </div>
+              </a>
             </div>
           </aside>
         </div>
